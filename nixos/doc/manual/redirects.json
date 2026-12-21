@@ -47,6 +47,9 @@
   "module-services-netbird-relay-tls": [
     "index.html#module-services-netbird-relay-tls"
   ],
+  "module-services-phorge": [
+    "index.html#module-services-phorge"
+  ],
   "module-services-portmaster": [
     "index.html#module-services-portmaster"
   ],
