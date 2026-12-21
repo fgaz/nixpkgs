@@ -59,9 +59,9 @@ in
 
     package = lib.mkPackageOption pkgs "phorge" {
       # TODO plugins/extensions?
-      example = lib.literalExpression ''
-        roundcube.withPlugins (plugins: [ plugins.some_plugin ])
-      '';
+      #example = lib.literalExpression ''
+      #  roundcube.withPlugins (plugins: [ plugins.some_plugin ])
+      #'';
 
       extraDescription = ''
         Can be overridden to create an environment that contains phorge and
