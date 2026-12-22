@@ -148,6 +148,14 @@ in
           '';
         };
 
+        options."phd.log-directory" = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = "/var/log/phorge";
+          description = ''
+            TODO
+          '';
+        };
+
         # Some important settings that we don't use in the service definition
         # but are nice to have defined.
         options."policy.allow-public" = lib.mkOption {
@@ -195,10 +203,22 @@ in
 
     environment.etc."phorge/local.json".source = configFile;
 
-    systemd.tmpfiles.rules = [
-      "d ${cfg.settings."repository.default-local-path"} 0750 ${user} ${user}"
-    ] ++ lib.optional (cfg.settings."storage.local-disk.path" != null)
-      "d ${cfg.settings."storage.local-disk.path"} 0750 ${user} ${user}";
+    systemd.tmpfiles.settings."10-phorge" = let group = user; in {
+      ${cfg.settings."repository.default-local-path"}.d = {
+        inherit user group;
+        mode = "0750";
+      };
+    } // lib.optionalAttrs (cfg.settings."storage.local-disk.path" != null) {
+      ${cfg.settings."storage.local-disk.path"}.d = {
+        inherit user group;
+        mode = "0750";
+      };
+    } // lib.optionalAttrs (cfg.settings."phd.log-directory" != null) {
+      ${cfg.settings."phd.log-directory"}.d = {
+        inherit user group;
+        mode = "0750";
+      };
+    };
 
 
     services.nginx = {
@@ -325,19 +345,45 @@ in
       {
         description = "Phorge Daemons";
         documentation = [ "https://we.phorge.it/book/phorge/article/managing_daemons/" ];
-        after = [ "phorge-setup.service" ];
+        after = [
+          "phorge-setup.service"
+          "local-fs.target"
+          "syslog.socket"
+        ];
         wantedBy = [ "multi-user.target" ];
         restartTriggers = [ configFile ];
-        path = [ pkgs.procps pkgs.git pkgs.subversion pkgs.mercurial ];
+        path = [
+          pkgs.procps
+          pkgs.git
+          pkgs.subversion
+          pkgs.mercurial
+        ];
         serviceConfig = {
+          # From resources/phd/phorge-phd.service
           Type = "forking";
           User = user;
           ExecStart = "${cfg.package}/phorge/bin/phd start";
           ExecStop = "${cfg.package}/phorge/bin/phd stop";
-          # Hardening (TODO more)
+          ExecReload = "${cfg.package}/phorge/bin/phd reload";
+
           PrivateDevices = true;
+          PrivateIPC = true;
           PrivateTmp = true;
+          PrivateUsers = true;
           ProtectHome = true;
+          ProtectHostname = true;
+          ProtectKernelLogs = true;
+          ProtectKernelModules = true;
+          ProtectKernelTunables = true;
+          ProtectSystem = "full";
+          ProtectProc = "invisible";
+          ProtectControlGroups = "strict";
+
+          ReadWritePaths = lib.filter (x: x != null) [
+            cfg.settings."repository.default-local-path"
+            cfg.settings."storage.local-disk.path" or null
+            cfg.settings."phd.log-directory" or null
+          ];
         };
       }
     ];
